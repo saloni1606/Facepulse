@@ -1,0 +1,202 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Register Employee — FaceAttend AI{% endblock %}
+{% block page_title %}Register New Employee{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <div class="row g-4">
+        <!-- Registration Form -->
+        <div class="col-xl-7">
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-user-plus me-2"></i>Employee Details</h5>
+                </div>
+                <div class="card-body-custom">
+                    <form method="post" enctype="multipart/form-data" action="{% url 'core:register_face' %}" id="register-form">
+                        {% csrf_token %}
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">First Name *</label>
+                                {{ form.first_name }}
+                                {% if form.first_name.errors %}
+                                    <div class="invalid-feedback d-block">{{ form.first_name.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Last Name *</label>
+                                {{ form.last_name }}
+                                {% if form.last_name.errors %}
+                                    <div class="invalid-feedback d-block">{{ form.last_name.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Email *</label>
+                                {{ form.email }}
+                                {% if form.email.errors %}
+                                    <div class="invalid-feedback d-block">{{ form.email.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Employee ID *</label>
+                                {{ form.employee_id }}
+                                {% if form.employee_id.errors %}
+                                    <div class="invalid-feedback d-block">{{ form.employee_id.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Username *</label>
+                                {{ form.username }}
+                                {% if form.username.errors %}
+                                    <div class="invalid-feedback d-block">{{ form.username.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Password *</label>
+                                {{ form.password }}
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Department</label>
+                                {{ form.department }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Role</label>
+                                {{ form.role }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Phone</label>
+                                {{ form.phone }}
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Date of Joining</label>
+                                {{ form.date_of_joining }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Face Photo *</label>
+                                {{ form.face_photo }}
+                                <small class="text-muted">Upload a clear, front-facing photo or capture from webcam.</small>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'core:hr_dashboard' %}" class="btn btn-outline-secondary">
+                                <i class="fas fa-arrow-left me-1"></i> Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary-custom btn-lg" id="register-submit">
+                                <i class="fas fa-user-plus me-2"></i> Register Employee
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Webcam Capture Panel -->
+        <div class="col-xl-5">
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-camera me-2"></i>Webcam Capture</h5>
+                </div>
+                <div class="card-body-custom text-center">
+                    <div class="webcam-container mb-3" id="webcam-container">
+                        <video id="webcam-video" autoplay playsinline class="webcam-video"></video>
+                        <canvas id="webcam-canvas" style="display:none;"></canvas>
+                        <div class="webcam-overlay" id="webcam-overlay">
+                            <div class="face-guide"></div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 justify-content-center">
+                        <button class="btn btn-outline-primary" onclick="startWebcam()" id="btn-start-cam">
+                            <i class="fas fa-video me-1"></i> Start Camera
+                        </button>
+                        <button class="btn btn-accent" onclick="capturePhoto()" id="btn-capture" disabled>
+                            <i class="fas fa-camera me-1"></i> Capture Photo
+                        </button>
+                    </div>
+
+                    <div id="captured-preview" class="mt-3" style="display:none;">
+                        <img id="captured-img" class="img-fluid rounded-3" alt="Captured face">
+                        <p class="text-success mt-2"><i class="fas fa-check-circle me-1"></i> Photo captured! Submit the form to register.</p>
+                    </div>
+
+                    <div class="mt-4 p-3 bg-light rounded-3">
+                        <h6 class="text-muted mb-2">Tips for best results:</h6>
+                        <ul class="text-start text-muted small mb-0">
+                            <li>Ensure good lighting on the face</li>
+                            <li>Face should be centered and clear</li>
+                            <li>Remove sunglasses or hats</li>
+                            <li>Neutral expression works best</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let stream = null;
+
+    async function startWebcam() {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: 640, height: 480, facingMode: 'user' }
+            });
+            const video = document.getElementById('webcam-video');
+            video.srcObject = stream;
+            document.getElementById('btn-capture').disabled = false;
+            document.getElementById('btn-start-cam').innerHTML = '<i class="fas fa-video-slash me-1"></i> Camera Active';
+            document.getElementById('btn-start-cam').disabled = true;
+        } catch (err) {
+            alert('Unable to access webcam: ' + err.message);
+        }
+    }
+
+    function capturePhoto() {
+        const video = document.getElementById('webcam-video');
+        const canvas = document.getElementById('webcam-canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        document.getElementById('captured-img').src = dataUrl;
+        document.getElementById('captured-preview').style.display = 'block';
+
+        // Convert to blob and set as file input
+        canvas.toBlob(function(blob) {
+            const file = new File([blob], 'face_capture.jpg', { type: 'image/jpeg' });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            const fileInput = document.querySelector('input[type="file"]');
+            if (fileInput) {
+                fileInput.files = dt.files;
+            }
+        }, 'image/jpeg', 0.9);
+
+        // Stop webcam
+        if (stream) {
+            stream.getTracks().forEach(t => t.stop());
+        }
+    }
+</script>
+{% endblock %}

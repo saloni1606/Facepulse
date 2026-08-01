@@ -1,0 +1,191 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Mark Attendance — FaceAttend AI{% endblock %}
+{% block page_title %}Mark Attendance{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <div class="row g-4 justify-content-center">
+
+        <!-- Webcam & Face Recognition -->
+        <div class="col-xl-6">
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-camera me-2"></i>Face Recognition</h5>
+                    <span class="badge bg-primary-subtle text-primary" id="camera-status">
+                        <i class="fas fa-circle text-danger me-1"></i> Camera Off
+                    </span>
+                </div>
+                <div class="card-body-custom text-center">
+                    <div class="webcam-container attendance-cam mb-3" id="attendance-cam-container">
+                        <video id="attendance-video" autoplay playsinline class="webcam-video"></video>
+                        <canvas id="attendance-canvas" style="display:none;"></canvas>
+                        <div class="webcam-overlay">
+                            <div class="face-guide face-guide-animated"></div>
+                        </div>
+                        <!-- Scan line animation -->
+                        <div class="scan-line" id="scan-line" style="display:none;"></div>
+                    </div>
+
+                    <button class="btn btn-primary-custom btn-lg mb-3" onclick="startAttendanceCam()" id="btn-start-attendance-cam">
+                        <i class="fas fa-video me-2"></i> Start Camera
+                    </button>
+
+                    <div id="recognition-result" class="mt-3" style="display:none;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Check-in / Check-out Controls -->
+        <div class="col-xl-4">
+            <div class="glass-card mb-4">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-clock me-2"></i>Today's Status</h5>
+                </div>
+                <div class="card-body-custom">
+                    <div class="today-status text-center py-3">
+                        {% if today_record and today_record.check_in %}
+                            <div class="status-icon text-success mb-2">
+                                <i class="fas fa-check-circle fa-3x"></i>
+                            </div>
+                            <p class="mb-1">Checked in at <strong>{{ today_record.check_in|date:"h:i A" }}</strong></p>
+                            {% if today_record.check_out %}
+                                <p class="mb-1">Checked out at <strong>{{ today_record.check_out|date:"h:i A" }}</strong></p>
+                                <p class="text-accent fw-bold">Hours worked: {{ today_record.hours_worked }}h</p>
+                            {% else %}
+                                <p class="text-muted"><i class="fas fa-hourglass-half me-1"></i> Still working...</p>
+                            {% endif %}
+                        {% else %}
+                            <div class="status-icon text-muted mb-2">
+                                <i class="fas fa-minus-circle fa-3x"></i>
+                            </div>
+                            <p class="text-muted">You haven't checked in today.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-hand-pointer me-2"></i>Actions</h5>
+                </div>
+                <div class="card-body-custom">
+                    <div class="d-grid gap-3">
+                        <div class="alert alert-warning mb-3">
+                            <small><i class="fas fa-flask me-1"></i> Testing Mode: You can check in and out multiple times.</small>
+                        </div>
+                        <button class="btn btn-accent btn-lg attendance-action-btn mb-2" onclick="markAttendance('check_in')" id="btn-check-in">
+                            <i class="fas fa-sign-in-alt fa-lg me-2"></i>
+                            <span>
+                                <strong>Check In</strong>
+                                <small class="d-block">Start your day</small>
+                            </span>
+                        </button>
+                        
+                        <button class="btn btn-danger btn-lg attendance-action-btn" onclick="markAttendance('check_out')" id="btn-check-out">
+                            <i class="fas fa-sign-out-alt fa-lg me-2"></i>
+                            <span>
+                                <strong>Check Out</strong>
+                                <small class="d-block">End your day</small>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="mt-3 p-3 bg-light rounded-3" id="face-verify-note">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Start the camera and click Check In/Out. Your face will be verified automatically.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let attStream = null;
+
+    async function startAttendanceCam() {
+        try {
+            attStream = await navigator.mediaDevices.getUserMedia({
+                video: { width: 640, height: 480, facingMode: 'user' }
+            });
+            document.getElementById('attendance-video').srcObject = attStream;
+            document.getElementById('camera-status').innerHTML = '<i class="fas fa-circle text-success fa-beat me-1"></i> Camera Active';
+            document.getElementById('btn-start-attendance-cam').style.display = 'none';
+        } catch (err) {
+            alert('Camera access denied: ' + err.message);
+        }
+    }
+
+    function markAttendance(action) {
+        const video = document.getElementById('attendance-video');
+        const canvas = document.getElementById('attendance-canvas');
+        const resultDiv = document.getElementById('recognition-result');
+        const scanLine = document.getElementById('scan-line');
+
+        if (!attStream) {
+            alert('Please start the camera first!');
+            return;
+        }
+
+        // Show scanning animation
+        scanLine.style.display = 'block';
+
+        // Capture frame
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        const imageData = canvas.toDataURL('image/jpeg', 0.9);
+
+        // Get CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
+            || '{{ csrf_token }}';
+
+        const formData = new FormData();
+        formData.append('face_image', imageData);
+        formData.append('action', action);
+        formData.append('csrfmiddlewaretoken', csrfToken);
+
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<div class="spinner-border text-primary" role="status"></div><p class="mt-2">Verifying face...</p>';
+
+        fetch('{% url "core:mark_attendance" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrfToken,
+            },
+        })
+        .then(r => r.json())
+        .then(data => {
+            scanLine.style.display = 'none';
+            if (data.success) {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-success animate-pop">
+                        <i class="fas fa-check-circle fa-2x mb-2 d-block"></i>
+                        <strong>${data.message}</strong>
+                    </div>`;
+                // Refresh page after 2 seconds to update status
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger animate-pop">
+                        <i class="fas fa-times-circle fa-2x mb-2 d-block"></i>
+                        <strong>${data.message}</strong>
+                    </div>`;
+            }
+        })
+        .catch(err => {
+            scanLine.style.display = 'none';
+            resultDiv.innerHTML = `<div class="alert alert-danger">Error: ${err.message}</div>`;
+        });
+    }
+</script>
+<!-- Hidden CSRF token for AJAX -->
+<form style="display:none;">{% csrf_token %}</form>
+{% endblock %}

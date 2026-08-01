@@ -1,0 +1,195 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}My Dashboard — FaceAttend AI{% endblock %}
+{% block page_title %}My Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+    <!-- Welcome Banner -->
+    <div class="welcome-banner mb-4" id="welcome-banner">
+        <div class="welcome-content">
+            <h2>Hello, {{ employee.full_name }}! 👋</h2>
+            <p class="mb-0">
+                Employee ID: <strong>{{ employee.employee_id }}</strong> •
+                Department: <strong>{{ employee.department|default:"Not Assigned" }}</strong>
+            </p>
+        </div>
+        <div class="welcome-status">
+            {% if today_record and today_record.check_in %}
+                {% if today_record.check_out %}
+                    <span class="status-badge status-completed">
+                        <i class="fas fa-check-double me-1"></i> Day Complete — {{ today_record.hours_worked }}h
+                    </span>
+                {% else %}
+                    <span class="status-badge status-active">
+                        <i class="fas fa-circle fa-beat me-1"></i> Checked In
+                    </span>
+                {% endif %}
+            {% else %}
+                <span class="status-badge status-pending">
+                    <i class="fas fa-exclamation-circle me-1"></i> Not Checked In
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="kpi-card kpi-green" id="kpi-days-present">
+                <div class="kpi-icon"><i class="fas fa-calendar-check"></i></div>
+                <div class="kpi-body">
+                    <span class="kpi-value">{{ days_present }}</span>
+                    <span class="kpi-label">Days Present (This Month)</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card kpi-amber" id="kpi-days-late">
+                <div class="kpi-icon"><i class="fas fa-clock"></i></div>
+                <div class="kpi-body">
+                    <span class="kpi-value">{{ days_late }}</span>
+                    <span class="kpi-label">Late Arrivals</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card kpi-blue" id="kpi-total-hours">
+                <div class="kpi-icon"><i class="fas fa-hourglass-end"></i></div>
+                <div class="kpi-body">
+                    <span class="kpi-value">{{ total_hours }}h</span>
+                    <span class="kpi-label">Total Hours (This Month)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts & Quick Actions -->
+    <div class="row g-4 mb-4">
+        <div class="col-xl-8">
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-chart-bar me-2"></i>Weekly Hours</h5>
+                </div>
+                <div class="card-body-custom">
+                    <div id="weekly-hours-chart" style="height: 300px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-4">
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-bolt me-2"></i>Quick Actions</h5>
+                </div>
+                <div class="card-body-custom">
+                    <a href="{% url 'core:mark_attendance' %}" class="quick-action-btn mb-3" id="quick-mark-attendance">
+                        <div class="qa-icon bg-accent"><i class="fas fa-camera"></i></div>
+                        <div>
+                            <strong>Mark Attendance</strong>
+                            <small class="d-block text-muted">Face recognition check-in/out</small>
+                        </div>
+                        <i class="fas fa-chevron-right ms-auto"></i>
+                    </a>
+                    <a href="{% url 'core:reports' %}" class="quick-action-btn mb-3" id="quick-reports">
+                        <div class="qa-icon bg-primary-custom"><i class="fas fa-file-alt"></i></div>
+                        <div>
+                            <strong>My Reports</strong>
+                            <small class="d-block text-muted">View attendance history</small>
+                        </div>
+                        <i class="fas fa-chevron-right ms-auto"></i>
+                    </a>
+                    <div class="face-status-box mt-4 p-3 rounded-3 {% if employee.is_face_registered %}bg-success-subtle{% else %}bg-warning-subtle{% endif %}">
+                        <i class="fas {% if employee.is_face_registered %}fa-face-smile text-success{% else %}fa-face-frown text-warning{% endif %} fa-lg me-2"></i>
+                        {% if employee.is_face_registered %}
+                            Face registered ✓
+                        {% else %}
+                            Face not registered — contact HR
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Records -->
+    <div class="row">
+        <div class="col-12">
+            <div class="glass-card">
+                <div class="card-header-custom">
+                    <h5><i class="fas fa-list me-2"></i>Recent Attendance</h5>
+                </div>
+                <div class="card-body-custom">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle" id="recent-attendance-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Check In</th>
+                                    <th>Check Out</th>
+                                    <th>Hours</th>
+                                    <th>Status</th>
+                                    <th>Verified</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in recent_records %}
+                                <tr>
+                                    <td>{{ record.date|date:"M d, Y" }}</td>
+                                    <td>{{ record.check_in|date:"h:i A"|default:"-" }}</td>
+                                    <td>{{ record.check_out|date:"h:i A"|default:"-" }}</td>
+                                    <td>{{ record.hours_worked }}h</td>
+                                    <td>
+                                        <span class="badge {% if record.status == 'present' %}bg-success{% elif record.status == 'late' %}bg-warning text-dark{% elif record.status == 'absent' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                            {{ record.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if record.is_face_verified %}
+                                            <i class="fas fa-check-circle text-success"></i>
+                                        {% else %}
+                                            <i class="fas fa-times-circle text-muted"></i>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">No attendance records yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Weekly Hours Chart (Plotly)
+    const labels = {{ week_labels|safe }};
+    const hours = {{ week_hours|safe }};
+
+    Plotly.newPlot('weekly-hours-chart', [{
+        x: labels,
+        y: hours,
+        type: 'bar',
+        marker: {
+            color: hours.map(h => h >= 8 ? '#10B981' : h >= 6 ? '#F59E0B' : '#EF4444'),
+            cornerradius: 6,
+        },
+        hovertemplate: '%{x}: %{y:.1f} hours<extra></extra>',
+    }], {
+        margin: { t: 10, b: 30, l: 40, r: 10 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        font: { family: 'Inter, sans-serif', color: '#1F2937' },
+        yaxis: { title: 'Hours', gridcolor: '#E5E7EB' },
+        xaxis: { gridcolor: '#E5E7EB' },
+    }, { responsive: true, displayModeBar: false });
+</script>
+{% endblock %}

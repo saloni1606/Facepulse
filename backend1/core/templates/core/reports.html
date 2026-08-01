@@ -1,0 +1,149 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Attendance Reports — FaceAttend AI{% endblock %}
+{% block page_title %}Attendance Reports{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+    <!-- Filters -->
+    <div class="glass-card mb-4">
+        <div class="card-header-custom">
+            <h5><i class="fas fa-filter me-2"></i>Filters</h5>
+        </div>
+        <div class="card-body-custom">
+            <form method="get" action="{% url 'core:reports' %}" id="report-filter-form">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">Start Date</label>
+                        {{ form.start_date }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">End Date</label>
+                        {{ form.end_date }}
+                    </div>
+                    {% if is_hr %}
+                    <div class="col-md-2">
+                        <label class="form-label">Department</label>
+                        {{ form.department }}
+                    </div>
+                    {% endif %}
+                    <div class="col-md-2">
+                        <label class="form-label">Status</label>
+                        {{ form.status }}
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary-custom w-100" id="apply-filter-btn">
+                            <i class="fas fa-search me-1"></i> Apply
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Summary KPIs -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="kpi-card kpi-blue" id="kpi-total-records">
+                <div class="kpi-icon"><i class="fas fa-database"></i></div>
+                <div class="kpi-body">
+                    <span class="kpi-value">{{ total_records }}</span>
+                    <span class="kpi-label">Total Records</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card kpi-green" id="kpi-present-count">
+                <div class="kpi-icon"><i class="fas fa-user-check"></i></div>
+                <div class="kpi-body">
+                    <span class="kpi-value">{{ present_count }}</span>
+                    <span class="kpi-label">Present Days</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card kpi-purple" id="kpi-report-avg-hours">
+                <div class="kpi-icon"><i class="fas fa-chart-line"></i></div>
+                <div class="kpi-body">
+                    <span class="kpi-value">{{ avg_hours }}h</span>
+                    <span class="kpi-label">Average Hours</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Table -->
+    <div class="glass-card">
+        <div class="card-header-custom">
+            <h5><i class="fas fa-table me-2"></i>Attendance Records</h5>
+            <span class="badge bg-primary-subtle text-primary">{{ total_records }} records</span>
+        </div>
+        <div class="card-body-custom">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle" id="reports-table">
+                    <thead>
+                        <tr>
+                            {% if is_hr %}<th>Employee</th><th>Department</th>{% endif %}
+                            <th>Date</th>
+                            <th>Check In</th>
+                            <th>Check Out</th>
+                            <th>Hours</th>
+                            <th>Status</th>
+                            <th>Verified</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in records %}
+                        <tr>
+                            {% if is_hr %}
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar-sm me-2">
+                                        <i class="fas fa-user"></i>
+                                    </div>
+                                    <div>
+                                        <span class="fw-semibold">{{ record.employee.full_name }}</span>
+                                        <small class="d-block text-muted">{{ record.employee.employee_id }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ record.employee.department|default:"-" }}</td>
+                            {% endif %}
+                            <td>{{ record.date|date:"M d, Y" }}</td>
+                            <td>{{ record.check_in|date:"h:i A"|default:"-" }}</td>
+                            <td>{{ record.check_out|date:"h:i A"|default:"-" }}</td>
+                            <td>
+                                <span class="{% if record.hours_worked >= 8 %}text-success{% elif record.hours_worked >= 6 %}text-warning{% else %}text-danger{% endif %} fw-semibold">
+                                    {{ record.hours_worked }}h
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {% if record.status == 'present' %}bg-success{% elif record.status == 'late' %}bg-warning text-dark{% elif record.status == 'absent' %}bg-danger{% elif record.status == 'half_day' %}bg-info{% else %}bg-secondary{% endif %}">
+                                    {{ record.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if record.is_face_verified %}
+                                    <i class="fas fa-shield-alt text-success" title="Face Verified"></i>
+                                {% else %}
+                                    <i class="fas fa-exclamation-triangle text-muted" title="Not Verified"></i>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="{% if is_hr %}8{% else %}6{% endif %}" class="text-center text-muted py-5">
+                                <i class="fas fa-inbox fa-3x mb-3 d-block"></i>
+                                No records found. Adjust your filters and try again.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

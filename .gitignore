@@ -1,0 +1,25 @@
+# Virtual Environment
+backend1/venv/
+venv/
+
+# Node modules
+frontend1/node_modules/
+node_modules/
+
+# Build outputs
+frontend1/dist/
+dist/
+
+# Local databases & environment files
+*.sqlite3
+.env
+backend1/.env
+frontend1/.env
+
+# IDE settings
+.vscode/
+.idea/
+
+# OS specific files
+.DS_Store
+Thumbs.db
